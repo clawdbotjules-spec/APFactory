@@ -28,7 +28,7 @@ export default function CountHUD({
     count > 0 ? "#00E5A0" : count < 0 ? "#6366F1" : "#64748B";
 
   return (
-    <div className="sticky top-0 z-30 bg-base/85 backdrop-blur border-b border-white/[0.06]">
+    <div className="sticky top-0 z-30 bg-night/85 backdrop-blur border-b border-white/[0.06]">
       <div className="flex items-center gap-4 px-4 md:px-6 py-2">
         <span className="text-[11px] uppercase tracking-[0.15em] text-ink-muted whitespace-nowrap">
           {label}

@@ -9,7 +9,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        base: "#0A0E17",
+        night: "#0A0E17",
         surface: "#111827",
         mint: "#00E5A0",
         indigo: {
