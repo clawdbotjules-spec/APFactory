@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Settings as SettingsIcon, Square } from "lucide-react";
+import { Flame, Settings as SettingsIcon, Square } from "lucide-react";
 import PlayingCard from "@/components/ui/PlayingCard";
 import CountHUD from "@/components/ui/CountHUD";
 import SettingsDrawer, {
@@ -50,6 +50,7 @@ export default function PracticePage() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [hands, setHands] = useState(0);
   const [correct, setCorrect] = useState(0);
+  const [streak, setStreak] = useState(0);
   const [misses, setMisses] = useState<Map<string, MissRecord>>(new Map());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -92,20 +93,36 @@ export default function PracticePage() {
   }, [playerCards, dealerCards, settings.rules]);
 
   const availableActions: Action[] = useMemo(() => {
-    const acts: Action[] = ["hit", "stand", "double"];
-    if (playerCards.length === 2 && isPair(playerCards)) acts.push("split");
-    if (settings.rules.surrender) acts.push("surrender");
+    const acts: Action[] = ["hit", "stand"];
+    const firstTwo = playerCards.length === 2;
+    if (firstTwo) acts.push("double");
+    if (firstTwo && isPair(playerCards)) acts.push("split");
+    if (firstTwo && settings.rules.surrender) acts.push("surrender");
     return acts;
   }, [playerCards, settings.rules.surrender]);
 
+  /** Deal one more card to the player; returns the new hand. */
+  const hitPlayer = (cards: Card[]): Card[] => {
+    const card = shoeRef.current.shift();
+    if (!card) return cards;
+    setShoe([...shoeRef.current]);
+    setRunningCount((rc) => rc + hiLoValue(card.rank));
+    const next = [...cards, card];
+    setPlayerCards(next);
+    return next;
+  };
+
   const answer = (action: Action) => {
     if (!expected || feedback) return;
+    if (!availableActions.includes(action)) return;
     const isCorrect = action === expected.action;
     setHands((h) => h + 1);
     if (isCorrect) {
       setCorrect((c) => c + 1);
+      setStreak((s) => s + 1);
       setFeedback({ kind: "correct", correct: expected.action });
     } else {
+      setStreak(0);
       const label = handLabel(playerCards, dealerCards[0]);
       setMisses((m) => {
         const next = new Map(m);
@@ -123,7 +140,28 @@ export default function PracticePage() {
         why: expected.why,
       });
     }
-    timerRef.current = setTimeout(dealHand, SPEED_MS[settings.speed]);
+
+    // Follow the CORRECT play so the hand continues realistically:
+    // hit → draw and keep deciding; double → one card then next hand;
+    // stand/split/surrender → hand over.
+    const pause = SPEED_MS[settings.speed];
+    if (expected.action === "hit") {
+      timerRef.current = setTimeout(() => {
+        const next = hitPlayer(playerCards);
+        setFeedback(null);
+        if (handValue(next).total >= 21) {
+          timerRef.current = setTimeout(dealHand, 1100);
+        }
+      }, pause);
+    } else if (expected.action === "double") {
+      timerRef.current = setTimeout(() => {
+        hitPlayer(playerCards);
+        setFeedback(null);
+        timerRef.current = setTimeout(dealHand, 1100);
+      }, pause);
+    } else {
+      timerRef.current = setTimeout(dealHand, pause);
+    }
   };
 
   const endSession = async () => {
@@ -144,12 +182,32 @@ export default function PracticePage() {
     setSummaryOpen(false);
     setHands(0);
     setCorrect(0);
+    setStreak(0);
     setMisses(new Map());
     startRef.current = Date.now();
     shoeRef.current = buildShoe(settings.rules.decks);
     setRunningCount(0);
     dealHand();
   };
+
+  // Keyboard shortcuts: H/S/D/P/R. Re-registered each render so the handler
+  // always sees fresh state; guards keep it inert while modals are open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (settingsOpen || summaryOpen || e.metaKey || e.ctrlKey || e.altKey) return;
+      const map: Record<string, Action> = {
+        h: "hit",
+        s: "stand",
+        d: "double",
+        p: "split",
+        r: "surrender",
+      };
+      const action = map[e.key.toLowerCase()];
+      if (action) answer(action);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const accuracy = hands > 0 ? Math.round((correct / hands) * 100) : null;
   const playerValue = playerCards.length ? handValue(playerCards) : null;
@@ -171,13 +229,24 @@ export default function PracticePage() {
             </p>
           </div>
           <div className="flex items-center gap-2.5">
+            {streak >= 3 && (
+              <motion.span
+                key={streak}
+                initial={{ scale: 1.4 }}
+                animate={{ scale: 1 }}
+                className="flex items-center gap-1 font-mono text-sm text-gold"
+                title="Correct plays in a row"
+              >
+                <Flame size={14} /> {streak}
+              </motion.span>
+            )}
             <div className="font-mono text-sm text-ink-muted">
               {hands > 0 && (
                 <>
                   <span className={accuracy! >= 90 ? "text-mint" : accuracy! >= 70 ? "text-gold" : "text-danger"}>
                     {accuracy}%
                   </span>{" "}
-                  · {hands} hands
+                  · {hands} plays
                 </>
               )}
             </div>
@@ -261,9 +330,14 @@ export default function PracticePage() {
             <span className="text-[10px] uppercase tracking-[0.2em] text-ink-muted">
               You{" "}
               {playerValue && (
-                <span className="font-mono text-ink normal-case tracking-normal text-xs">
+                <span
+                  className={`font-mono normal-case tracking-normal text-xs ${
+                    playerValue.bust ? "text-danger font-bold" : "text-ink"
+                  }`}
+                >
                   — {playerValue.soft ? "soft " : ""}
                   {playerValue.total}
+                  {playerValue.bust && " · bust"}
                 </span>
               )}
             </span>
@@ -280,7 +354,7 @@ export default function PracticePage() {
                   key={a}
                   disabled={!enabled}
                   onClick={() => answer(a)}
-                  className={`rounded-xl border py-3.5 text-xs md:text-sm font-semibold transition
+                  className={`rounded-xl border py-3 text-xs md:text-sm font-semibold transition flex flex-col items-center gap-1
                     ${
                       enabled
                         ? "border-white/15 hover:border-mint/50 hover:text-mint hover:bg-mint/5 active:scale-[0.97]"
@@ -288,6 +362,14 @@ export default function PracticePage() {
                     }`}
                 >
                   {ACTION_LABELS[a]}
+                  <kbd
+                    aria-hidden
+                    className={`hidden md:block font-mono text-[9px] rounded border px-1 leading-relaxed ${
+                      enabled ? "border-white/15 text-ink-muted" : "border-white/[0.05] text-ink-muted/30"
+                    }`}
+                  >
+                    {a === "split" ? "P" : a === "surrender" ? "R" : a[0].toUpperCase()}
+                  </kbd>
                 </button>
               );
             }

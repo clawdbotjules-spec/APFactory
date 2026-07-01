@@ -48,8 +48,15 @@ interface QuizQuestion {
   options: string[];
 }
 
-function makeQuestion(): QuizQuestion {
-  const dev = ALL_DEVIATIONS[Math.floor(Math.random() * ALL_DEVIATIONS.length)];
+function makeQuestion(mastered?: Set<string>): QuizQuestion {
+  // Bias 70% of questions toward unmastered deviations so quiz time goes
+  // where it's needed.
+  const unmastered = ALL_DEVIATIONS.filter((d) => !mastered?.has(d.id));
+  const pool =
+    unmastered.length > 0 && unmastered.length < ALL_DEVIATIONS.length && Math.random() < 0.7
+      ? unmastered
+      : ALL_DEVIATIONS;
+  const dev = pool[Math.floor(Math.random() * pool.length)];
   // Random true count in a window around the threshold so both sides appear.
   const offset = Math.floor(Math.random() * 7) - 3;
   const tc = dev.trueCountThreshold + offset;
@@ -115,7 +122,7 @@ export default function DeviationsPage() {
     }));
     setTimeout(() => {
       setPicked(null);
-      setQuestion(makeQuestion());
+      setQuestion(makeQuestion(mastered));
     }, option === question.correct ? 1100 : 2600);
   };
 
@@ -156,7 +163,7 @@ export default function DeviationsPage() {
           <button
             onClick={() => {
               setTab("quiz");
-              setQuestion(makeQuestion());
+              setQuestion(makeQuestion(mastered));
             }}
             className={`flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium transition-colors ${
               tab === "quiz" ? "bg-mint/10 text-mint" : "text-ink-muted hover:text-ink"

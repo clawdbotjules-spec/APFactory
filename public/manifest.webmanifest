@@ -1,0 +1,17 @@
+{
+  "name": "21 Edge — Blackjack Card Counting Training",
+  "short_name": "21 Edge",
+  "description": "Master basic strategy, Hi-Lo counting and the Illustrious 18.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#0A0E17",
+  "theme_color": "#0A0E17",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

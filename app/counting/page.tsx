@@ -65,6 +65,7 @@ export default function CountingPage() {
       const card = shoeRef.current.shift()!;
       countRef.current += hiLoValue(card.rank);
       dealtRef.current += 1;
+      setCardsDealt(dealtRef.current);
       setCurrentCard(card);
 
       i += 1;

@@ -61,7 +61,7 @@ export default function SessionSummary({
               </div>
               <div className="rounded-xl bg-white/[0.03] p-4">
                 <div className="font-mono text-3xl font-bold">{hands}</div>
-                <div className="mt-1 text-[11px] text-ink-muted">Hands</div>
+                <div className="mt-1 text-[11px] text-ink-muted">Plays</div>
               </div>
               <div className="rounded-xl bg-white/[0.03] p-4">
                 <div className="font-mono text-3xl font-bold">
